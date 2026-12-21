@@ -12,3 +12,6 @@ firmware/Release/
 
 # Claude local overrides
 .claude/settings.local.json
+
+# Python
+__pycache__/

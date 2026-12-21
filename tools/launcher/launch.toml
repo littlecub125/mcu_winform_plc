@@ -1,0 +1,20 @@
+# 통합 런처 설정. 상대 경로는 저장소 루트 기준.
+
+[launcher]
+stop_timeout_s = 5          # 정리 시 terminate 후 kill 까지 대기
+
+[codesys]
+service = "CODESYS Control Win V3 - x64"   # "" 이면 서비스 제어 없이 포트만 대기
+host = "127.0.0.1"
+port = 502
+wait_s = 30                 # 포트 열릴 때까지 최대 대기
+
+[factoryio]
+exe = ""                    # "" 이면 건너뜀(경고). 설치 경로 확인 필요
+scene = ""                  # 예: "scene/rwh.factoryio"
+args = []                   # 자동 열기/재생 명령줄 인자: 확인 필요
+
+[hmi]
+exe = "hmi/Hmi.App/bin/Release/net10.0-windows/RwhHmi.exe"
+build_if_missing = true
+project = "hmi/Hmi.App"
