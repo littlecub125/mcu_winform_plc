@@ -1,0 +1,6 @@
+<Project>
+  <!-- 앱 버전 (deployment.md). InformationalVersion에는 SDK가 git 해시를 붙임 (예: 0.3.0+abc1234) -->
+  <PropertyGroup>
+    <Version>0.3.0</Version>
+  </PropertyGroup>
+</Project>

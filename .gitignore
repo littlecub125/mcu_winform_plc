@@ -1,0 +1,14 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# STM32CubeIDE build output
+firmware/Debug/
+firmware/Release/
+.settings/
+
+# Claude local overrides
+.claude/settings.local.json
