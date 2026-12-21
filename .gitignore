@@ -15,3 +15,11 @@ firmware/Release/
 
 # Python
 __pycache__/
+
+# CODESYS generated / per-user files (keep only *.project)
+plc/*.opt
+plc/*.bootinfo
+plc/*.bootinfo_guids
+plc/*.compileinfo
+plc/*.~u
+plc/*.project.bak

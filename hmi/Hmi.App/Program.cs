@@ -1,9 +1,18 @@
+using Hmi.Ap.Presenter;
 using Hmi.Ap.Util;
+using Hmi.Hw.Driver;
 
 namespace Hmi.App;
 
 static class Program
 {
+    // PLC 통신 값 (config.json 도입 전까지 이곳 한 곳)
+    const byte PlcUnit = 1;
+    const ushort PlcInputStart = 0, PlcInputCount = 8;
+    const ushort PlcHoldingStart = 0, PlcHoldingCount = 8;
+    // 끊김 판정 ≤ 주기 + 실패한도 × timeout × (1 + 재시도) = 200 + 3 × 200 = 800 ms (기준 1 s). PlcTimingTests와 같은 값
+    const int PlcPollMs = 200, PlcTimeoutMs = 200, PlcRetries = 0, PlcFailLimit = 3;
+
     [STAThread]
     static void Main()
     {
@@ -16,7 +25,11 @@ static class Program
         var info = AppInfo.Current;
         Log.Info($"START app={info.Version} os={info.Os} dotnet={info.Dotnet}");
 
-        Application.Run(new MainForm($"RWH HMI {info.ShortVersion}"));
+        var form = new MainForm($"RWH HMI {info.ShortVersion}");
+        _ = new PlcPresenter(form, (host, port) => new TcpTransport(host, port), PlcUnit,
+            PlcInputStart, PlcInputCount, PlcHoldingStart, PlcHoldingCount,
+            TimeSpan.FromMilliseconds(PlcPollMs), TimeSpan.FromMilliseconds(PlcTimeoutMs), PlcRetries, PlcFailLimit);
+        Application.Run(form);
 
         Log.Info("종료");
         Log.FlushAsync().Wait(TimeSpan.FromSeconds(2));

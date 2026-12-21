@@ -51,6 +51,10 @@ public sealed class FakeModbusSlave : ITransport
     public int RequestCount => Volatile.Read(ref requestCount);
     int requestCount;
 
+    // 보낸 뒤 처리(응답·무응답·끊김) 끝나기 전 요청 수의 최댓값. 폴링 겹침 판정용
+    public int MaxInFlight => Volatile.Read(ref maxInFlight);
+    int inFlight, maxInFlight;
+
     public byte Unit { get; }
 
     public FakeModbusSlave(bool tcp, byte? unit = null)
@@ -85,6 +89,17 @@ public sealed class FakeModbusSlave : ITransport
         lock (sync)
             for (int i = 0; i < values.Length; i++)
                 mem[area][addr + i] = IsBit(area) ? (ushort)(values[i] != 0 ? 1 : 0) : values[i];
+    }
+
+    // 시험별로 정의 주소 추가 (기본 맵은 Input 11 미정의 → 연속 범위 읽기가 예외 02)
+    public void Define(ModbusArea area, ushort addr, int count, bool rw = false)
+    {
+        lock (sync)
+        {
+            Array.Fill(defined[area], true, addr, count);
+            if (rw)
+                Array.Fill(writable[area], true, addr, count);
+        }
     }
 
     public ushort[] Get(ModbusArea area, ushort addr, int count = 1)
@@ -126,12 +141,26 @@ public sealed class FakeModbusSlave : ITransport
             if (!open)
                 return;
             int gen = generation;
+            maxInFlight = Math.Max(maxInFlight, ++inFlight);
             long due = Stopwatch.GetTimestamp() + (fault.Kind == FakeFaultKind.Delay ? fault.Value * Stopwatch.Frequency / 1000 : 0);
             tail = tail.ContinueWith(_ => DeliverAsync(frame, due, gen), TaskScheduler.Default).Unwrap();
         }
     }
 
     async Task DeliverAsync(byte[] frame, long due, int gen)
+    {
+        try
+        {
+            await DeliverCoreAsync(frame, due, gen).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (sync)
+                inFlight--;
+        }
+    }
+
+    async Task DeliverCoreAsync(byte[] frame, long due, int gen)
     {
         var wait = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), due);
         if (wait > TimeSpan.Zero)
