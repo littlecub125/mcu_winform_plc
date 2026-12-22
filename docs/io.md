@@ -58,7 +58,7 @@ Factory I/O 드라이버 설정 (제안): Digital Inputs 오프셋 0 개수 11, 
 
 | 오프셋 | 표기 | 변수 | 타입 | 값 |
 |---|---|---|---|---|
-| 0 | 30001 | oCraneTarget | INT | 1~54, 0 = 휴지 위치 (장면에서 확인) |
+| 0 | 30001 | oCraneTarget | UINT | 1~54, 0 = 휴지 위치 (장면에서 확인) |
 
 ## 6. WinForms → PLC (홀딩 레지스터 → CODESYS %IW)
 
@@ -103,3 +103,49 @@ WinForms 폴링: FC04 30101~30134 (34개) 한 번, FC16 40101~40107 쓰기. 시�
 - [ ] 크레인 목표 레지스터 타입·범위 1~54
 - [ ] 장면 실제 태그 이름·점 수 (드라이버 태그 CSV 내보내기와 대조)
 - [ ] FIO 통신 끊김 감지 방법 (A14). 불가하면 센서 이상 감시로 대체
+
+## 9. CODESYS I/O Mapping 입력표 (GVL_HMI)
+
+`ModbusTCP_Server_Device` → I/O Mapping 탭 → 채널 펼침 → 해당 인덱스 줄 Variable 칸에 그대로 입력. 빈 인덱스는 비워 둔다.
+
+Holding Registers (%IW, WinForms → PLC)
+
+| 인덱스 | Variable |
+|---|---|
+| [100] | GVL_HMI.CmdCode |
+| [101] | GVL_HMI.CmdParam |
+| [102] | GVL_HMI.CmdSeq |
+| [103] | GVL_HMI.Heartbeat |
+| [104] | GVL_HMI.TagLot |
+| [105] | GVL_HMI.TagSeq |
+| [106] | GVL_HMI.StmStatus |
+| [110]–[117] | GVL_HMI.StepLimit[1] … GVL_HMI.StepLimit[8] |
+
+Input Registers (%QW, PLC → WinForms)
+
+| 인덱스 | Variable |
+|---|---|
+| [100] | GVL_HMI.AckSeq |
+| [101] | GVL_HMI.CmdResult |
+| [102] | GVL_HMI.RejectReason |
+| [110] | GVL_HMI.State |
+| [111] | GVL_HMI.Alarm |
+| [112] | GVL_HMI.PassCnt |
+| [113] | GVL_HMI.FailCnt |
+| [114] | GVL_HMI.Warn |
+| [115] | GVL_HMI.WarnCnt |
+| [120]–[125] | GVL_HMI.Rack[1] … GVL_HMI.Rack[6] |
+| [130] | GVL_HMI.SensorBits |
+| [131] | GVL_HMI.ActuatorBits |
+| [132] | GVL_HMI.CraneTarget |
+| [133] | GVL_HMI.RackState |
+| [0] | GVL_IO.oCraneTarget (Factory I/O용) |
+
+## 10. HMI 쪽 처리 (WBS 4.1, `hmi/Hmi.Core/ap/plc`)
+
+- 주소·의미 표는 `PlcMap` 한 곳. 이 문서와 값이 달라지면 둘 다 고친다.
+- 폴링: Input 100~133, Holding 100~117 (200 ms). 매 주기 Heartbeat(40104) +1.
+- 명령: FC16으로 [CmdCode, CmdParam, CmdSeq]를 한 번에 씀. SeqNo는 세션마다 무작위 시작, 0 건너뜀. AckSeq == SeqNo면 완료, 2 s 넘으면 H03. 응답 대기 중엔 다른 명령을 막되 정지(2)·즉시 정지(8)는 바로 보냄.
+- 알람 확인(Ack)은 HMI만 기록 (설비 동작 없음, PLC 변경 없음). 리셋은 명령 3.
+- 단계 시간 제한 표시는 HMI 기본값 (StepLimit 40111~ 도입 전).
+- 미해결: 랙별 입고 순번·시각은 IF-04에 없음 → 재고 탭은 로트·상태만 표시. PLC Rack[].InSeq 매핑(예: 30141~146) 여부 결정 필요.

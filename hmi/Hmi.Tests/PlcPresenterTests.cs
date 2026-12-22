@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Hmi.Ap.Plc;
 using Hmi.Ap.Presenter;
 using Hmi.Hw.Device.Modbus;
 using Hmi.Hw.Driver;
@@ -11,7 +12,7 @@ namespace Hmi.Tests;
 // UI 스레드 흉내: 전용 스레드 1개가 Post 큐를 순서대로 실행. Show*는 기록만, Post 밖이면 위반으로 기록
 sealed class FakePlcView : IPlcView, IDisposable
 {
-    public sealed record Call(long Ms, string Kind, PlcState State, string Text, ushort[] Input, ushort[] Holding);
+    public sealed record Call(long Ms, string Kind, PlcState State, string Text, ushort[] Input, ushort[] Holding, object? Data = null);
 
     readonly BlockingCollection<Action> queue = new();
     readonly Thread ui;
@@ -23,6 +24,9 @@ sealed class FakePlcView : IPlcView, IDisposable
     public event Action<string, int>? ConnectRequested;
     public event Action? DisconnectRequested;
     public event Action<ushort, ushort>? WriteRequested;
+    public event Action<PlcCommand, ushort>? CommandRequested;
+    public event Action<ModbusArea, ushort, ushort>? ReadRequested;
+    public event Action? AlarmAckRequested;
     public event Action? Closing;
 
     public FakePlcView()
@@ -59,6 +63,9 @@ sealed class FakePlcView : IPlcView, IDisposable
     public void Disconnect() => Ui(() => DisconnectRequested?.Invoke());
     public void Write(ushort a, ushort v) => Ui(() => WriteRequested?.Invoke(a, v));
     public void Close() => Ui(() => Closing?.Invoke());
+    public void Command(PlcCommand c, ushort param = 0) => Ui(() => CommandRequested?.Invoke(c, param));
+    public void Read(ModbusArea area, ushort start, ushort count) => Ui(() => ReadRequested?.Invoke(area, start, count));
+    public void AckAlarms() => Ui(() => AlarmAckRequested?.Invoke());
 
     void Add(Call c)
     {
@@ -72,6 +79,10 @@ sealed class FakePlcView : IPlcView, IDisposable
     public void ShowRegisters(ushort inputStart, ushort[] input, ushort holdingStart, ushort[] holding) =>
         Add(new(Now, "Regs", default, $"{inputStart}/{holdingStart}", input, holding));
     public void ShowError(string text) => Add(new(Now, "Error", default, text, [], []));
+    public void ShowStatus(PlcStatus status, TimeSpan inState) => Add(new(Now, "Status", default, "", [], [], status));
+    public void ShowCommand(string text, bool busy) => Add(new(Now, busy ? "CmdBusy" : "CmdDone", default, text, [], []));
+    public void ShowAlarms(IReadOnlyList<AlarmEntry> entries) => Add(new(Now, "Alarms", default, "", [], [], entries));
+    public void ShowRead(ModbusArea area, ushort start, ushort[] values) => Add(new(Now, "Read", default, $"{area}/{start}", values, []));
 
     public List<Call> Calls
     {
